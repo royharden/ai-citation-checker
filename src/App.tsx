@@ -13,7 +13,6 @@ import {
   Printer,
   Link as LinkIcon,
   History,
-  Loader2,
   AlertTriangle,
   RefreshCw,
 } from "lucide-react";
@@ -26,13 +25,6 @@ import { DEMOS, demoBySlug, demoSources } from "@/lib/demos";
 import type { Source, CheckReport } from "@/lib/types";
 import { reportToMarkdown, reportToJson, download } from "@/lib/exportReport";
 import { BadgeCheck, Clock } from "lucide-react";
-
-const DEMO_ICONS: Record<string, typeof Waves> = {
-  "lake-varna": Waves,
-  halvren: FlaskConical,
-  brightpath: TrendingUp,
-  poisoned: Biohazard,
-};
 
 function demoIcon(slug: string | undefined) {
   if (!slug) return ShieldCheck;

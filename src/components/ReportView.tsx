@@ -61,7 +61,7 @@ export function ReportView({ report, selectedClaimId, onSelectClaim, filter }: R
     const spans = report.claims
       .filter((c) => filter !== "quotes" || c.kind === "quote")
       .map((c) => {
-        let span = c.char_start !== null && c.char_end !== null ? { start: c.char_start, end: c.char_end } : findCharSpan(answer, c.text);
+        const span = c.char_start !== null && c.char_end !== null ? { start: c.char_start, end: c.char_end } : findCharSpan(answer, c.text);
         return span ? { claim: c, ...span } : null;
       })
       .filter((s): s is { claim: (typeof report.claims)[number]; start: number; end: number } => s !== null)

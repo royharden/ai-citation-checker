@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { FileText, Link2, Trash2, Plus, Loader2, AlertTriangle, ShieldAlert, ArrowRight } from "lucide-react";
 import type { Source } from "@/lib/types";
 import { invokeFn } from "@/lib/supabaseClient";

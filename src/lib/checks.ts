@@ -32,7 +32,6 @@ export function quoteCheck(quote: string | null, passage: string | null): QuoteC
 
 export function tokenLcs(a: string[], b: string[]): number {
   if (a.length === 0 || b.length === 0) return 0;
-  const bSet = b;
   let matches = 0;
   // longest common subsequence (DP)
   const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
@@ -67,7 +66,6 @@ export function numberCheck(claim: string, passage: string | null): NumberCheck 
   const claimNums = extractNumbers(claim);
   if (claimNums.length === 0) return null;
   const passageNums = extractNumbers(passage);
-  const passageVals = passageNums.map((n) => n.value);
   for (const cn of claimNums) {
     const found = passageNums.find((pn) => Math.abs(pn.value - cn.value) < 0.001);
     if (!found) {
@@ -143,7 +141,6 @@ export function runCodeChecks(claim: RawClaim, matched: Passage | null, sources:
 
 // ---------- verdict adjustment ----------
 const ORDER: Verdict[] = ["supported", "partially_supported", "unsupported", "contradicted", "misquoted", "uncertain"];
-const CAP_INDEX: Record<string, number> = { supported: 0, partially_supported: 1 };
 
 export function adjustVerdict(jevChoice: Verdict, checks: CodeChecks, anySupport: number, weakMatch: boolean): Verdict {
   let verdict = jevChoice;

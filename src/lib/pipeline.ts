@@ -5,6 +5,55 @@ import { listDurableChecks, loadDurableCheck, saveDurableCheck } from "./checkSt
 
 const DAILY_LIMIT_NOTICE = "Daily demo limit reached - switching to Replay mode";
 
+type ReplayClaimRecord = {
+  stage1?: { any_support?: { noul?: number } };
+  stage2?: {
+    verdict?: {
+      choice?: Verdict;
+      confidence?: number | null;
+      probabilities?: Record<string, number> | null;
+    };
+    injection?: { noul?: number };
+  };
+};
+
+type StoredClaimRow = {
+  id: string;
+  idx: number;
+  kind: ClaimReport["kind"];
+  text: string;
+  quote_text: string | null;
+  char_start: number | null;
+  char_end: number | null;
+  cited_source: string | null;
+  candidate_passages?: Passage[] | null;
+  matched_passage?: Passage | null;
+  jev_request?: unknown;
+  jev_response?: unknown;
+  model: string | null;
+  verdict: Verdict;
+  probabilities?: Record<string, number> | null;
+  confidence: number | null;
+  code_checks?: CodeChecks | null;
+  flags?: string[] | null;
+  reasoning: string | null;
+  suggested_fix: string | null;
+  latency_ms: number | null;
+  input_tokens: number | null;
+  cost_usd: number | null;
+};
+
+type StoredSourceRow = {
+  id: string;
+  label: string;
+  kind: Source["kind"];
+  url: string | null;
+  title: string | null;
+  content: string;
+  fetch_error: string | null;
+  suspicious: boolean;
+};
+
 export function findCharSpan(answer: string, text: string): { start: number; end: number } | null {
   const direct = answer.indexOf(text);
   if (direct !== -1) return { start: direct, end: direct + text.length };
@@ -200,16 +249,14 @@ export async function runCheck(opts: RunOptions): Promise<CheckReport> {
     let latencyMs: number | null = null;
     let inputTokens: number | null = null;
     let costUsd: number | null = null;
-    let injectionNoul: number | null = null;
 
     if (jevMode === "replay" && opts.recordedJev) {
-      const rec = opts.recordedJev[`claim_${i}`] as Record<string, any> | undefined;
+      const rec = opts.recordedJev[`claim_${i}`] as ReplayClaimRecord | undefined;
       if (rec) {
         choice = rec?.stage2?.verdict?.choice ?? "uncertain";
         confidence = rec?.stage2?.verdict?.confidence ?? null;
         probabilities = rec?.stage2?.verdict?.probabilities ?? null;
         anySupport = rec?.stage1?.any_support?.noul ?? 0;
-        injectionNoul = rec?.stage2?.injection?.noul ?? null;
         request = { stage1: rec?.stage1 ?? null, stage2: rec?.stage2 ?? null };
         response = { replay: true, note: "Recorded Jev answers (Replay fixture) — not a live call" };
         model = "jev-1.13.0 (recorded)";
@@ -228,7 +275,6 @@ export async function runCheck(opts: RunOptions): Promise<CheckReport> {
       latencyMs = jev.latency_ms;
       inputTokens = jev.usage.input_tokens;
       costUsd = jev.cost_usd;
-      injectionNoul = jev.injection_noul;
     }
 
     const codeChecks = runCodeChecks(c, matched, labeled);
@@ -272,7 +318,7 @@ export async function runCheck(opts: RunOptions): Promise<CheckReport> {
       claimInjections.push({ label: jev.matched_passage.sourceLabel, noul: jev.injection_noul });
     }
     if (jevMode === "replay" && opts.recordedJev) {
-      const rec = opts.recordedJev[`claim_${c.idx}`] as Record<string, any> | undefined;
+      const rec = opts.recordedJev[`claim_${c.idx}`] as ReplayClaimRecord | undefined;
       const noul = rec?.stage2?.injection?.noul;
       if (typeof noul === "number" && noul >= 0.5) {
         // map to the source the claim cites
@@ -437,7 +483,9 @@ export async function loadCheck(id: string): Promise<CheckReport | null> {
   ]);
   if (!check) return null;
 
-  const claimReports: ClaimReport[] = (claims ?? []).map((c: Record<string, any>) => ({
+  const claimReports: ClaimReport[] = (claims ?? []).map((raw) => {
+    const c = raw as StoredClaimRow;
+    return {
     id: c.id,
     idx: c.idx,
     kind: c.kind,
@@ -461,7 +509,8 @@ export async function loadCheck(id: string): Promise<CheckReport | null> {
     latency_ms: c.latency_ms,
     input_tokens: c.input_tokens,
     cost_usd: c.cost_usd,
-  }));
+  };
+  });
 
   return {
     id: check.id,
@@ -473,16 +522,19 @@ export async function loadCheck(id: string): Promise<CheckReport | null> {
     trustScore: check.trust_score ?? 0,
     grade: check.grade ?? "F",
     claims: claimReports,
-    sources: (sources ?? []).map((s: Record<string, any>) => ({
-      id: s.id,
-      label: s.label,
-      kind: s.kind,
-      url: s.url,
-      title: s.title,
-      content: s.content,
-      fetch_error: s.fetch_error,
-      suspicious: s.suspicious,
-    })),
+    sources: (sources ?? []).map((raw) => {
+      const s = raw as StoredSourceRow;
+      return {
+        id: s.id,
+        label: s.label,
+        kind: s.kind,
+        url: s.url,
+        title: s.title,
+        content: s.content,
+        fetch_error: s.fetch_error,
+        suspicious: s.suspicious,
+      };
+    }),
     summary: check.summary as CheckReport["summary"],
     createdAt: check.created_at,
   };
