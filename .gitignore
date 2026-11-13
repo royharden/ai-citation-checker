@@ -34,3 +34,4 @@ ArchiveManager-creds.txt
 .cache/
 coverage/
 build/
+.check-store/

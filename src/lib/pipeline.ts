@@ -1,6 +1,7 @@
 import { invokeFn, isDailyLimitError, supabase, supabaseConfigured } from "./supabaseClient";
 import type { RawClaim, Source, JevVerifyResult, Verdict, ClaimReport, CheckReport, Passage, CodeChecks } from "./types";
 import { runCodeChecks, adjustVerdict, trustScore } from "./checks";
+import { listDurableChecks, loadDurableCheck, saveDurableCheck } from "./checkStore";
 
 const DAILY_LIMIT_NOTICE = "Daily demo limit reached - switching to Replay mode";
 
@@ -37,13 +38,34 @@ export function estimateLlmJudgeCost(numClaims: number): number {
 }
 
 // ---- Local fallbacks (used when Supabase is not configured) ----
+// Decimal points and abbreviations are not sentence ends. A quoted sentence is one
+// quote claim so recorded demo fixtures stay aligned with the sentence they judge.
+export function splitSentences(answer: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 0; i < answer.length; i++) {
+    const ch = answer[i];
+    if (ch !== "." && ch !== "!" && ch !== "?") continue;
+    if (ch === "." && /\d/.test(answer[i - 1] ?? "") && /\d/.test(answer[i + 1] ?? "")) continue;
+    let end = i + 1;
+    while (end < answer.length && /["')\]]/.test(answer[end])) end++;
+    const gap = answer.slice(end).match(/^\s*/)?.[0].length ?? 0;
+    const after = end + gap;
+    if (after < answer.length && gap === 0) continue;
+    parts.push(answer.slice(start, end).trim());
+    start = after;
+    i = after - 1;
+  }
+  const tail = answer.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.filter((sentence) => sentence.length >= 8);
+}
+
 function mockSplit(answer: string): RawClaim[] {
   const claims: RawClaim[] = [];
-  const sentences = answer.match(/[^.!?]+[.!?]+["')\]]*|\S+$/g) ?? [answer];
+  const sentences = splitSentences(answer);
   let i = 0;
-  for (const raw of sentences) {
-    const sentence = raw.trim();
-    if (sentence.length < 8) continue;
+  for (const sentence of sentences) {
     const quoted = sentence.match(/"([^"]{3,})"/g);
     if (quoted) {
       for (const q of quoted) {
@@ -52,6 +74,8 @@ function mockSplit(answer: string): RawClaim[] {
         claims.push({ id: `claim_${i}`, kind: "quote", text: sentence, quote_text: inner, cited_source: marker });
         i++;
       }
+      if (i >= 40) break;
+      continue;
     }
     if (/^(i think|i feel|maybe|perhaps|hello|thanks)/i.test(sentence)) continue;
     const marker = sentence.match(/\[\d+\]|https?:\/\/\S+/)?.[0] ?? null;
@@ -334,7 +358,7 @@ export async function runCheck(opts: RunOptions): Promise<CheckReport> {
 
 // ---- Persistence ----
 export async function saveCheck(report: CheckReport): Promise<string> {
-  if (!supabaseConfigured) return "";
+  if (!supabaseConfigured) return saveDurableCheck(report);
   const { data: checkRow, error: checkErr } = await supabase
     .from("checks")
     .insert({
@@ -405,7 +429,7 @@ export async function saveCheck(report: CheckReport): Promise<string> {
 }
 
 export async function loadCheck(id: string): Promise<CheckReport | null> {
-  if (!supabaseConfigured) return null;
+  if (!supabaseConfigured) return loadDurableCheck(id);
   const [{ data: check }, { data: sources }, { data: claims }] = await Promise.all([
     supabase.from("checks").select("*").eq("id", id).maybeSingle(),
     supabase.from("sources").select("*").eq("check_id", id),
@@ -465,7 +489,7 @@ export async function loadCheck(id: string): Promise<CheckReport | null> {
 }
 
 export async function listPastChecks(): Promise<{ id: string; title: string; trust_score: number | null; grade: string | null; created_at: string }[]> {
-  if (!supabaseConfigured) return [];
+  if (!supabaseConfigured) return listDurableChecks();
   const { data, error } = await supabase
     .from("checks")
     .select("id, title, trust_score, grade, created_at")
