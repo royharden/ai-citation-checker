@@ -179,7 +179,7 @@ export default function App() {
           {!supabaseConfigured && (
             <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="flex items-start gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 p-3 text-sm text-amber-700 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-              Supabase is not configured. Demos still work in Mock + Replay mode, but live calls, report saving, and past checks are disabled. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable everything.
+              Supabase is not configured. Demos still run in Mock + Replay mode, and this browser keeps saved reports locally. Live model calls stay off until VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set.
             </motion.div>
           )}
           {(error || notices.length > 0) && (
