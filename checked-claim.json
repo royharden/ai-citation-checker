@@ -1,0 +1,37 @@
+{
+  "schema": "checked-claim/v1",
+  "synthetic": true,
+  "claim": {
+    "subject": "Juniper Line",
+    "period": "May 2026",
+    "metric": "Service restored",
+    "value": 14,
+    "unit": "stations"
+  },
+  "verdict": "supported",
+  "confidence": "high",
+  "citations": [
+    {
+      "subject": "Juniper Line",
+      "period": "May 2026",
+      "id": "B-01",
+      "publisher": "Transit Office",
+      "channel": "bulletin",
+      "metric": "Service restored",
+      "value": 14,
+      "unit": "stations",
+      "agrees": true
+    },
+    {
+      "subject": "Juniper Line",
+      "period": "May 2026",
+      "id": "F-18",
+      "publisher": "Station Survey",
+      "channel": "field",
+      "metric": "Service restored",
+      "value": 14,
+      "unit": "stations",
+      "agrees": true
+    }
+  ]
+}

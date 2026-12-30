@@ -1,15 +1,5 @@
-import { useState } from "react";
-import { FileText, Link2, Trash2, Plus, Loader2, AlertTriangle, ShieldAlert, ArrowRight } from "lucide-react";
+import { FileText, Trash2, Plus, Loader2, AlertTriangle, ShieldAlert, ArrowRight } from "lucide-react";
 import type { Source } from "@/lib/types";
-import { invokeFn } from "@/lib/supabaseClient";
-
-interface FetchResult {
-  url: string;
-  title: string | null;
-  text: string;
-  error: string | null;
-}
-
 interface InputViewProps {
   answer: string;
   setAnswer: (a: string) => void;
@@ -20,47 +10,6 @@ interface InputViewProps {
 }
 
 export function InputView({ answer, setAnswer, sources, setSources, onRun, running }: InputViewProps) {
-  const [urlDraft, setUrlDraft] = useState("");
-
-  async function fetchUrl(url: string) {
-    const tempId = `url-${Date.now()}`;
-    const placeholder: Source = {
-      id: tempId,
-      label: "",
-      kind: "url",
-      url,
-      title: url,
-      content: "",
-      fetch_error: null,
-      suspicious: false,
-    };
-    const next = [...sources, placeholder];
-    setSources(next);
-
-    try {
-      const res = await invokeFn<{ results: FetchResult[] }>("fetch-sources", { urls: [url] });
-      const r = res.results[0];
-      setSources(
-        next.map((s) =>
-          s.id === tempId
-            ? {
-                ...s,
-                title: r.title ?? url,
-                content: r.text ?? "",
-                fetch_error: r.error,
-              }
-            : s
-        )
-      );
-    } catch (e) {
-      setSources(
-        next.map((s) =>
-          s.id === tempId ? { ...s, fetch_error: e instanceof Error ? e.message : "Fetch failed" } : s
-        )
-      );
-    }
-  }
-
   function addTextSource() {
     setSources([
       ...sources,
@@ -118,35 +67,6 @@ export function InputView({ answer, setAnswer, sources, setSources, onRun, runni
           </div>
         </div>
 
-        <div className="card p-3">
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                className="input pl-9"
-                placeholder="Add a source URL (fetched automatically)..."
-                value={urlDraft}
-                onChange={(e) => setUrlDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && urlDraft.trim()) {
-                    fetchUrl(urlDraft.trim());
-                    setUrlDraft("");
-                  }
-                }}
-              />
-            </div>
-            <button
-              className="btn-secondary"
-              disabled={!urlDraft.trim()}
-              onClick={() => {
-                fetchUrl(urlDraft.trim());
-                setUrlDraft("");
-              }}
-            >
-              Fetch
-            </button>
-          </div>
-        </div>
 
         <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
           {sources.map((s, i) => (
@@ -160,7 +80,7 @@ export function InputView({ answer, setAnswer, sources, setSources, onRun, runni
           ))}
           {sources.length === 0 && (
             <p className="text-sm text-slate-400 text-center py-8">
-              No sources yet. Paste text or add a URL — sources get labels [1], [2], ... in order.
+              No sources yet. Paste text — sources get labels [1], [2], ... in order.
             </p>
           )}
         </div>
@@ -170,30 +90,15 @@ export function InputView({ answer, setAnswer, sources, setSources, onRun, runni
 }
 
 function SourceCard({ source, index, onChange, onRemove }: { source: Source; index: number; onChange: (p: Partial<Source>) => void; onRemove: () => void }) {
-  const [fetching, setFetching] = useState(false);
   const label = source.label || `[${index + 1}]`;
   const words = source.content.trim() ? source.content.trim().split(/\s+/).length : 0;
 
-  async function retryAsText() {
-    if (!source.url) return;
-    setFetching(true);
-    try {
-      const res = await invokeFn<{ results: FetchResult[] }>("fetch-sources", { urls: [source.url] });
-      const r = res.results[0];
-      onChange(r.error ? { fetch_error: r.error } : { content: r.text, title: r.title ?? source.title, fetch_error: null });
-    } catch (e) {
-      onChange({ fetch_error: e instanceof Error ? e.message : "Fetch failed" });
-    } finally {
-      setFetching(false);
-    }
-  }
 
   return (
     <div className={`card p-4 ${source.fetch_error ? "border-red-300 dark:border-red-800" : ""}`}>
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="chip bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shrink-0">{label}</span>
-          {source.kind === "url" && fetching && <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />}
           <span className="text-sm font-medium truncate">{source.title ?? "Untitled source"}</span>
         </div>
         <button onClick={onRemove} className="text-slate-400 hover:text-red-500 transition shrink-0" title="Remove source">
@@ -217,12 +122,6 @@ function SourceCard({ source, index, onChange, onRemove }: { source: Source; ind
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <p>{source.fetch_error}</p>
-              <div className="mt-2 flex gap-2">
-                <button onClick={retryAsText} className="underline font-medium hover:no-underline">
-                  Try again
-                </button>
-                <span className="text-red-400">or paste the text below instead</span>
-              </div>
             </div>
           </div>
         </div>
