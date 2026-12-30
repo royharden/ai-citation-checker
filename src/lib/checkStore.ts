@@ -88,7 +88,7 @@ export async function saveDurableCheck(report: CheckReport): Promise<string> {
 }
 
 export async function loadDurableCheck(id: string): Promise<CheckReport | null> {
-  if (!id) return null;
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return null;
   const node = nodeBits();
   if (node) {
     const dir = checkStoreDir();

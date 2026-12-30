@@ -403,8 +403,14 @@ export async function runCheck(opts: RunOptions): Promise<CheckReport> {
 }
 
 // ---- Persistence ----
+async function hasCloudSession() {
+  if (!supabaseConfigured) return false;
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return Boolean(data.session?.user.id);
+}
 export async function saveCheck(report: CheckReport): Promise<string> {
-  if (!supabaseConfigured) return saveDurableCheck(report);
+  if (!(await hasCloudSession())) return saveDurableCheck(report);
   const { data: checkRow, error: checkErr } = await supabase
     .from("checks")
     .insert({
@@ -475,7 +481,7 @@ export async function saveCheck(report: CheckReport): Promise<string> {
 }
 
 export async function loadCheck(id: string): Promise<CheckReport | null> {
-  if (!supabaseConfigured) return loadDurableCheck(id);
+  if (!(await hasCloudSession())) return loadDurableCheck(id);
   const [{ data: check }, { data: sources }, { data: claims }] = await Promise.all([
     supabase.from("checks").select("*").eq("id", id).maybeSingle(),
     supabase.from("sources").select("*").eq("check_id", id),
@@ -541,7 +547,7 @@ export async function loadCheck(id: string): Promise<CheckReport | null> {
 }
 
 export async function listPastChecks(): Promise<{ id: string; title: string; trust_score: number | null; grade: string | null; created_at: string }[]> {
-  if (!supabaseConfigured) return listDurableChecks();
+  if (!(await hasCloudSession())) return listDurableChecks();
   const { data, error } = await supabase
     .from("checks")
     .select("id, title, trust_score, grade, created_at")

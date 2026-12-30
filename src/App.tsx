@@ -1,3 +1,4 @@
+import { Briefing } from "@/components/Briefing";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -11,7 +12,7 @@ import {
   Download,
   FileJson,
   Printer,
-  Link as LinkIcon,
+
   History,
   AlertTriangle,
   RefreshCw,
@@ -36,6 +37,7 @@ function demoIcon(slug: string | undefined) {
 }
 
 export default function App() {
+  const [research, setResearch] = useState(true);
   const [dark, setDark] = useState(false);
   const [answer, setAnswer] = useState("");
   const [sources, setSources] = useState<Source[]>([]);
@@ -103,7 +105,7 @@ export default function App() {
         setReport({ ...r, id });
         refreshPast();
       } catch {
-        setNotices((prev) => [...prev, "Report could not be saved — copy link and past checks are unavailable for this run."]);
+        setNotices((prev) => [...prev, "Report could not be saved — past checks are unavailable for this run."]);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
@@ -127,13 +129,6 @@ export default function App() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load report");
     }
-  }
-
-  function copyLink() {
-    if (!report?.id) return;
-    const url = `${window.location.origin}/report/${report.id}`;
-    navigator.clipboard.writeText(url);
-    setNotices((prev) => [...prev, `Read-only link copied: ${url}`]);
   }
 
   const demoButtons = DEMOS.map((d) => {
@@ -166,6 +161,11 @@ export default function App() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+        <nav className="flex justify-center gap-3" aria-label="Workspace">
+          <button className={research ? "btn-primary" : "btn-secondary"} aria-pressed={research} onClick={() => setResearch(true)}>Research briefing</button>
+          <button className={!research ? "btn-primary" : "btn-secondary"} aria-pressed={!research} onClick={() => setResearch(false)}>Citation checker</button>
+        </nav>
+        {research ? <Briefing /> : <>
         {/* Notices / errors */}
         <AnimatePresence>
           {!supabaseConfigured && (
@@ -200,7 +200,7 @@ export default function App() {
                 </h2>
                 <p className="text-slate-500 dark:text-slate-400 leading-relaxed mb-6">
                   Paste an AI answer and its sources. Every claim is split out, matched to the best source passage, and
-                  judged by Jev — TypeSafe's fast System One model. Code finds passages and scores; Jev judges; the LLM only writes explanations.
+                  checked against the evidence. Offline demos use replay fixtures and custom text uses local heuristics.
                 </p>
               </>
             )}
@@ -258,11 +258,7 @@ export default function App() {
                   <button onClick={() => window.print()} className="btn-secondary !py-1.5 !px-3 text-xs">
                     <Printer className="w-3.5 h-3.5" /> PDF
                   </button>
-                  {report.id && (
-                    <button onClick={copyLink} className="btn-secondary !py-1.5 !px-3 text-xs">
-                      <LinkIcon className="w-3.5 h-3.5" /> Copy link
-                    </button>
-                  )}
+
                   <button
                     onClick={() => {
                       setReport(null);
@@ -321,6 +317,7 @@ export default function App() {
             ))}
           </div>
         )}
+        </>}
       </main>
 
       <footer className="max-w-7xl mx-auto px-4 sm:px-6 pb-10 pt-4 text-xs text-slate-400">
